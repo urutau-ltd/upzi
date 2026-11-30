@@ -126,6 +126,54 @@ pub fn main(init: std.process.Init) !void {
         return;
     }
 
+    if (opts.monitor) {
+        const stdout_is_tty = Io.File.stdout().isTty(io) catch false;
+        const stdin_is_tty = Io.File.stdin().isTty(io) catch false;
+
+        if (!stdout_is_tty or !stdin_is_tty) {
+            fatal("Monitor mode requires a terminal on stdin and stdout.\n", .{});
+        }
+
+        const device_path = upzi.hidraw.discoverUPS(
+            arena,
+            io,
+            upzi.hidraw.default_sysfs_root,
+        ) catch {
+            fatal("No 0665:5161 device found; check lsusb\n", .{});
+        };
+
+        const device_fd = upzi.hidraw.openDevice(device_path) catch |err| {
+            switch (err) {
+                error.AccessDenied => {
+                    fatal(
+                        "Wrong permissions to open {s}, check your udev rules!\n",
+                        .{device_path},
+                    );
+                },
+                error.FileNotFound => {
+                    fatal(
+                        "Device {s} was not found mounted or was disconnected!\n",
+                        .{device_path},
+                    );
+                },
+                else => {
+                    fatal(
+                        "Unhandled error {}, please send it to the maintainers!\n",
+                        .{err},
+                    );
+                },
+            }
+        };
+
+        defer _ = upzi.hidraw.closeDevice(device_fd) catch |err| {
+            fatal("Failed to close UPS device: {}!\n", .{err});
+        };
+
+        try upzi.monitor.runLoop(device_fd, stdout, disable_colour);
+        try stdout.flush();
+        return;
+    }
+
     if (opts.once) {
         const device_path = upzi.hidraw.discoverUPS(
             arena,

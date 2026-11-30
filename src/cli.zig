@@ -19,13 +19,14 @@ pub const USAGE =
     \\
     \\options:
     \\
-    \\  --list, -l          list discoverable UPS devices.
-    \\  --json              print the UPS status as JSON once, then exit.
-    \\  --once, -o          print the UPS status once, then exit.
+    \\  --list,      -l      list discoverable UPS devices.
+    \\  --json               print the UPS status as JSON once, then exit.
+    \\  --once,      -o      print the UPS status once, then exit.
+    \\  --monitor,   -m      monitor the UPS status for a fixed interval.
     \\  --no-colour, -n      remove colored output if applicable.
-    \\  --verbose, -vv      enable verbose output.
-    \\  --version, -v       print the version and exit.
-    \\  --help, -h          print this help screen and exit.
+    \\  --verbose,   -vv     enable verbose output.
+    \\  --version,   -v      print the version and exit.
+    \\  --help,      -h      print this help screen and exit.
     \\
     \\ Exit code 0 if everything ran successfully. 1 if there's a runtime/device
     \\ failure.
@@ -44,6 +45,11 @@ pub const Options = struct {
     /// main runs just one query and returns the UPS status serialized as
     /// a JSON object when this flag is passed as --json.
     json: bool = false,
+
+    /// Set when --monitor/-m is passed, when monitor mode is active, the
+    /// CLI will act like a badly written `htop` redrawing the terminal
+    /// status on a loop every second.
+    monitor: bool = false,
 
     /// main lists all discover devices and returns the first discovered
     /// UPS when this flag is passed as --list.
@@ -112,6 +118,12 @@ pub fn parseFlags(args: []const []const u8) !Options {
             "-l",
         )) {
             opts.list = true;
+        } else if (mem.eql(u8, arg, "--monitor") or mem.eql(
+            u8,
+            arg,
+            "-m",
+        )) {
+            opts.monitor = true;
         } else if (mem.eql(u8, arg, "--verbose") or mem.eql(
             u8,
             arg,
@@ -241,6 +253,7 @@ test "no args should redirect to --help" {
     try testing.expectEqual(0, opts.positional_count);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.version);
@@ -255,6 +268,7 @@ test "parseFlags should return the correct structure for --version" {
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(true, opts.version);
@@ -268,6 +282,7 @@ test "parseFlags should return the correct structure for -v" {
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(true, opts.version);
@@ -280,6 +295,7 @@ test "parseFlags should return the correct structure for --help" {
     try testing.expectEqual(0, opts.positional_count);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.version);
@@ -293,6 +309,7 @@ test "parseFlags should return the correct structure for -h" {
     try testing.expectEqual(0, opts.positional_count);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.version);
@@ -307,6 +324,7 @@ test "parseFlags should return the correct structure for --once" {
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.verbose);
     try testing.expectEqual(false, opts.version);
@@ -321,6 +339,7 @@ test "parseFlags should return the correct structure for -o" {
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.verbose);
     try testing.expectEqual(false, opts.version);
@@ -334,6 +353,7 @@ test "parseFlags should return the correct structure for --list" {
     try testing.expectEqual(0, opts.positional_count);
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.verbose);
@@ -348,6 +368,7 @@ test "parseFlags should return the correct structure for -l" {
     try testing.expectEqual(0, opts.positional_count);
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.verbose);
@@ -362,6 +383,7 @@ test "parseFlags should return the correct structure for --json" {
     try testing.expectEqual(0, opts.positional_count);
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.verbose);
@@ -377,6 +399,7 @@ test "parseFlags should return the correct structure for --verbose" {
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.version);
@@ -391,6 +414,7 @@ test "parseFlags should return the correct structure for -vv" {
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.noColour);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.version);
@@ -405,6 +429,7 @@ test "parseFlags should return the correct structure for --no-colour" {
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.verbose);
     try testing.expectEqual(false, opts.version);
@@ -419,10 +444,41 @@ test "parseFlags should return the correct structure for -n" {
     try testing.expectEqual(false, opts.help);
     try testing.expectEqual(false, opts.json);
     try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.monitor);
     try testing.expectEqual(false, opts.once);
     try testing.expectEqual(false, opts.verbose);
     try testing.expectEqual(false, opts.version);
     try testing.expectEqual(true, opts.noColour);
+}
+
+test "parseFlags should return the correct structure for --monitor" {
+    const args: []const []const u8 = &[_][]const u8{"--monitor"};
+    const opts = try parseFlags(args);
+
+    try testing.expectEqual(0, opts.positional_count);
+    try testing.expectEqual(false, opts.help);
+    try testing.expectEqual(false, opts.json);
+    try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.noColour);
+    try testing.expectEqual(false, opts.once);
+    try testing.expectEqual(false, opts.verbose);
+    try testing.expectEqual(false, opts.version);
+    try testing.expectEqual(true, opts.monitor);
+}
+
+test "parseFlags should return the correct structure for -m" {
+    const args: []const []const u8 = &[_][]const u8{"-m"};
+    const opts = try parseFlags(args);
+
+    try testing.expectEqual(0, opts.positional_count);
+    try testing.expectEqual(false, opts.help);
+    try testing.expectEqual(false, opts.json);
+    try testing.expectEqual(false, opts.list);
+    try testing.expectEqual(false, opts.noColour);
+    try testing.expectEqual(false, opts.once);
+    try testing.expectEqual(false, opts.verbose);
+    try testing.expectEqual(false, opts.version);
+    try testing.expectEqual(true, opts.monitor);
 }
 
 test "parseFlags should return error.UnknownOption for unrecognized flags" {

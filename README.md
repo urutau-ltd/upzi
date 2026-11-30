@@ -51,7 +51,6 @@ options:
 
  Exit code 0 if everything ran successfully. 1 if there's a runtime/device
  failure.
-
 ```
 
 ### As a library
